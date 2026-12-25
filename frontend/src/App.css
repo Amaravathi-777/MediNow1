@@ -1,0 +1,232 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f8fbfa;
+  color: #173c35;
+}
+
+.navbar {
+  height: 80px;
+  padding: 0 7%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  box-shadow: 0 2px 12px #0000000c;
+}
+
+.logo {
+  color: #07866b;
+  font-size: 27px;
+}
+
+nav {
+  display: flex;
+  gap: 30px;
+}
+
+nav a {
+  text-decoration: none;
+  color: #36534d;
+  font-weight: 600;
+}
+
+.nav-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-weight: bold;
+}
+
+.login {
+  background: white;
+  color: #07866b;
+  border: 1px solid #07866b;
+}
+
+.signup, .search-box button {
+  background: #07866b;
+  color: white;
+}
+
+.hero {
+  min-height: 490px;
+  padding: 75px 9%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  background: linear-gradient(120deg, #e8f8f2, #f4fbf8);
+}
+
+.hero-content {
+  max-width: 600px;
+}
+
+.tag {
+  color: #07866b;
+  font-weight: bold;
+  letter-spacing: 2px;
+  font-size: 13px;
+}
+
+.hero h1 {
+  font-size: 54px;
+  line-height: 1.2;
+  margin: 20px 0;
+}
+
+.hero h1 span {
+  color: #07866b;
+}
+
+.hero-content > p {
+  color: #637a72;
+  line-height: 1.8;
+  margin-bottom: 20px;
+}
+
+.search-box {
+  display: flex;
+  background: white;
+  padding: 8px;
+  border-radius: 10px;
+  max-width: 490px;
+  box-shadow: 0 5px 20px #00000010;
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  padding: 12px;
+  font-size: 15px;
+}
+
+.small-text {
+  font-size: 12px;
+  margin-top: 18px;
+}
+
+.hero-image {
+  width: 330px;
+  height: 290px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #d2eee3;
+  border-radius: 35px;
+}
+
+.medicine-card {
+  background: white;
+  padding: 35px;
+  border-radius: 20px;
+  text-align: center;
+  box-shadow: 0 10px 35px #00000012;
+}
+
+.medicine-icon {
+  font-size: 75px;
+  margin-bottom: 15px;
+}
+
+.medicine-card p {
+  color: #71827b;
+  margin-top: 10px;
+}
+
+.features {
+  padding: 65px 8%;
+  text-align: center;
+}
+
+.features h2 {
+  font-size: 32px;
+  margin-bottom: 40px;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 22px;
+}
+
+.feature {
+  padding: 30px 18px;
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 4px 18px #00000009;
+}
+
+.feature span {
+  font-size: 38px;
+}
+
+.feature h3 {
+  margin: 17px 0 10px;
+}
+
+.feature p {
+  color: #71827b;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+footer {
+  text-align: center;
+  background: #123d34;
+  color: white;
+  padding: 35px;
+  line-height: 2;
+}
+
+@media (max-width: 800px) {
+  .navbar {
+    height: auto;
+    padding: 20px;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+
+  nav {
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+
+  .hero {
+    flex-direction: column;
+    padding: 50px 7%;
+  }
+
+  .hero h1 {
+    font-size: 40px;
+  }
+
+  .hero-image {
+    max-width: 100%;
+  }
+
+  .feature-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
