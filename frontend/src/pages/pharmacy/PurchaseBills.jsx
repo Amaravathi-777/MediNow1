@@ -1,6 +1,6 @@
 import CameraCapture from "../../components/CameraCapture";
 import { Camera } from "lucide-react";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   Upload,
   FileText,
@@ -13,26 +13,17 @@ import {
 } from "lucide-react";
 import "./PurchaseBills.css";
 
-const initialBills = [
-  {
-    id: "PB1001",
-    supplier: "HealthPlus Distributors",
-    date: "25 Dec 2026",
-    invoice: "HP-2026-014",
-    amount: 3393.60,
-    status: "Verified",
-    items: 8,
-  },
-  {
-    id: "PB1002",
-    supplier: "Medi Wholesale",
-    date: "24 Dec 2026",
-    invoice: "MW-2026-022",
-    amount: 2150,
-    status: "Pending",
-    items: 5,
-  },
-];
+const initialBills = [];
+
+function normalizePurchaseExpiry(value) {
+  if (!value) return "";
+  const match = value.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[- ](20\d{2})/i);
+  if (!match) return "";
+  const months = { jan:"01",feb:"02",mar:"03",apr:"04",may:"05",jun:"06",jul:"07",aug:"08",sep:"09",oct:"10",nov:"11",dec:"12" };
+  const month = months[match[1].slice(0,3).toLowerCase()];
+  const lastDay = new Date(Number(match[2]), Number(month), 0).getDate();
+  return `${match[2]}-${month}-${String(lastDay).padStart(2,"0")}`;
+}
 
 function PurchaseBills({ products, setProducts }) {
   const fileInputRef = useRef(null);
@@ -41,11 +32,27 @@ function PurchaseBills({ products, setProducts }) {
   const [selectedFile, setSelectedFile] = useState(null);
   const [supplier, setSupplier] = useState("");
   const [invoice, setInvoice] = useState("");
-  const [billDate, setBillDate] = useState("2026-12-25");
+  const [billDate, setBillDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [items, setItems] = useState([]);
   const [processing, setProcessing] = useState(false);
   const [message, setMessage] = useState("");
   const [showCamera, setShowCamera] = useState(false);
+
+  const [savingPurchase, setSavingPurchase] = useState(false);
+
+  useEffect(() => {
+    const token = localStorage.getItem("medinow_token");
+    if (!token) return;
+    fetch("http://localhost:5000/api/pharmacy/purchases", {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Unable to load purchases");
+        if (Array.isArray(data.bills)) setBills(data.bills);
+      })
+      .catch(error => console.error("Purchase history loading error:", error));
+  }, []);
 
   const handleFile = (file) => {
     if (!file) return;
@@ -143,11 +150,14 @@ const processBill = async () => {
       const batch = batchMatch[0];
       const batchPosition = line.indexOf(batch);
 
-      // Remove serial number and separators from product name
+      // Remove OCR table borders and the serial-number column before the
+      // medicine name. OCR commonly returns rows like "| 6 | Amlodipine...".
       const name = line
         .slice(0, batchPosition)
-        .replace(/^\s*\d+\s*[|.)-]?\s*/, "")
-        .replace(/[|:,-]+$/g, "")
+        .replace(/^\s*(?:[|¦]\s*)*\d{1,3}\s*(?:[|¦.)-]\s*)+/, "")
+        .replace(/^[|¦\s]+/, "")
+        .replace(/[|¦:,-]+$/g, "")
+        .replace(/\s+/g, " ")
         .trim();
 
       // Find expiry date after batch number
@@ -197,7 +207,7 @@ const processBill = async () => {
         id: Date.now() + index,
         name: name,
         batch: batch,
-        expiry: expiryMatch[0],
+        expiryDate: normalizePurchaseExpiry(expiryMatch[0]),
         quantity: quantity,
         unit: quantityMatch[2],
         unitPrice: unitPrice,
@@ -239,7 +249,7 @@ const processBill = async () => {
     setItems((previous) =>
       previous.map((item) =>
         item.id === id
-          ? { ...item, [field]: field === "name" ? value : Number(value) }
+          ? { ...item, [field]: ["name", "batch", "expiryDate", "manufacturer"].includes(field) ? value : Number(value) }
           : item
       )
     );
@@ -252,6 +262,9 @@ const processBill = async () => {
         id: Date.now(),
         name: "",
         quantity: 1,
+        batch: "",
+        expiryDate: "",
+        manufacturer: "",
         unitPrice: 0,
         amount: 0,
       },
@@ -262,69 +275,59 @@ const processBill = async () => {
     setItems((previous) => previous.filter((item) => item.id !== id));
   };
 
-  const confirmPurchase = () => {
+  const confirmPurchase = async () => {
     if (!supplier.trim() || !invoice.trim() || !items.length) {
       setMessage("Enter supplier, invoice number and at least one product.");
       return;
     }
-
-    if (items.some((item) => !item.name.trim() || item.quantity <= 0 || item.unitPrice < 0)) {
+    if (items.some(item =>
+      !item.name.trim() || !Number.isInteger(Number(item.quantity)) ||
+      Number(item.quantity) <= 0 || !Number.isFinite(Number(item.unitPrice)) ||
+      Number(item.unitPrice) < 0
+    )) {
       setMessage("Please check all product names, quantities and prices.");
       return;
     }
+    const token = localStorage.getItem("medinow_token");
+    if (!token) {
+      setMessage("Please sign in again. Your session token was not found.");
+      return;
+    }
 
-    const updatedProducts = [...products];
-
-    items.forEach((item) => {
-      const existing = updatedProducts.find(
-        (product) =>
-          product.name.trim().toLowerCase() === item.name.trim().toLowerCase()
-      );
-
-      if (existing) {
-        existing.stock = Number(existing.stock) + item.quantity;
-      } else {
-        updatedProducts.push({
-          id: Date.now() + Math.random(),
-          name: item.name,
-          category: "Other",
-          stock: item.quantity,
-          price: item.unitPrice,
-          manufacturer: "",
-          batch: "",
-          mfgDate: "",
-          expiry: "",
-        });
-      }
-    });
-
-    setProducts(updatedProducts);
-
-    const total = items.reduce(
-      (sum, item) => sum + item.quantity * item.unitPrice,
-      0
-    );
-
-    setBills((previous) => [
-      {
-        id: `PB${Date.now()}`,
-        supplier,
-        date: billDate,
-        invoice,
-        amount: total,
-        status: "Verified",
-        items: items.length,
-      },
-      ...previous,
-    ]);
-
-    setItems([]);
-    setSelectedFile(null);
-    setSupplier("");
-    setInvoice("");
-    setMessage("Purchase confirmed! Inventory stock has been updated.");
-
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    setSavingPurchase(true);
+    setMessage("");
+    try {
+      const response = await fetch("http://localhost:5000/api/pharmacy/purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          supplier: supplier.trim(), invoice: invoice.trim(), billDate,
+          items: items.map(item => ({
+            name: item.name.trim(), category: item.category || "Other",
+            batch: (item.batch || "").trim().toUpperCase(),
+            manufacturer: item.manufacturer || "", expiryDate: item.expiryDate || "",
+            mfgDate: item.mfgDate || "", quantity: Number(item.quantity),
+            purchasePrice: Number(item.unitPrice),
+            sellingPrice: Number(item.sellingPrice || item.unitPrice),
+            minStock: Number(item.minStock || 10)
+          }))
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Purchase could not be saved.");
+      if (Array.isArray(data.products)) setProducts(data.products);
+      setBills(previous => [data.bill, ...previous.filter(b => b.invoice !== data.bill.invoice)]);
+      setItems([]);
+      setSelectedFile(null);
+      setSupplier("");
+      setInvoice("");
+      setMessage("Purchase saved successfully. Inventory stock has been updated.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (error) {
+      setMessage(error.message || "Unable to save purchase.");
+    } finally {
+      setSavingPurchase(false);
+    }
   };
 
   const totalPurchases = bills.reduce((sum, bill) => sum + bill.amount, 0);
@@ -454,6 +457,8 @@ const processBill = async () => {
               <thead>
                 <tr>
                   <th>Product</th>
+                  <th>Batch Number</th>
+                  <th>Expiry Date</th>
                   <th>Quantity</th>
                   <th>Unit Price (₹)</th>
                   <th>Amount (₹)</th>
@@ -469,6 +474,8 @@ const processBill = async () => {
                         onChange={(e) => updateItem(item.id, "name", e.target.value)}
                       />
                     </td>
+                    <td><input value={item.batch || ""} placeholder="Batch no." onChange={(e) => updateItem(item.id, "batch", e.target.value)} /></td>
+                    <td><input type="date" value={item.expiryDate || ""} onChange={(e) => updateItem(item.id, "expiryDate", e.target.value)} /></td>
                     <td>
                       <input
                         type="number"
@@ -510,8 +517,8 @@ const processBill = async () => {
               ).toFixed(2)}
             </div>
 
-            <button className="confirm-purchase-btn" onClick={confirmPurchase}>
-              <CheckCircle size={18} /> Verify & Add Stock
+            <button className="confirm-purchase-btn" onClick={confirmPurchase} disabled={savingPurchase}>
+              <CheckCircle size={18} /> {savingPurchase ? "Saving..." : "Verify & Add Stock"}
             </button>
           </>
         )}

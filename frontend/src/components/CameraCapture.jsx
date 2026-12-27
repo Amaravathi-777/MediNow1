@@ -1,3 +1,4 @@
+
 import "./CameraCapture.css";
 import { useEffect, useRef, useState } from "react";
 import { Camera, RotateCcw, X, CheckCircle } from "lucide-react";
@@ -5,14 +6,20 @@ import { Camera, RotateCcw, X, CheckCircle } from "lucide-react";
 function CameraCapture({ onCapture, onClose }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
 
     async function startCamera() {
       try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("Camera is not supported by this browser.");
+        }
+
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } },
           audio: false,
@@ -24,14 +31,19 @@ function CameraCapture({ onCapture, onClose }) {
         }
 
         streamRef.current = stream;
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
       } catch (err) {
-        setError(
-          err.name === "NotAllowedError"
-            ? "Please allow camera permission in your browser."
-            : "Unable to access camera. Check your camera connection."
-        );
+        if (active) {
+          setError(
+            err.name === "NotAllowedError"
+              ? "Please allow camera permission in your browser."
+              : err.message || "Unable to access camera."
+          );
+        }
       }
     }
 
@@ -44,47 +56,87 @@ function CameraCapture({ onCapture, onClose }) {
     };
   }, []);
 
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+  };
+
   const capturePhoto = () => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
+
+    if (!video || !video.videoWidth) {
+      setError("Camera is not ready. Please try again.");
+      return;
+    }
 
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    canvas.getContext("2d").drawImage(video, 0, 0);
+    const context = canvas.getContext("2d");
 
-    setPreview(canvas.toDataURL("image/jpeg", 0.9));
+    if (!context) {
+      setError("Unable to capture photo.");
+      return;
+    }
 
-    streamRef.current?.getTracks().forEach(track => track.stop());
-    streamRef.current = null;
+    context.drawImage(video, 0, 0);
+
+    setPreview(canvas.toDataURL("image/jpeg", 0.95));
+    stopCamera();
+  };
+
+  const retakePhoto = async () => {
+    setPreview("");
+    setError("");
+
+    // Camera starts again when the component is reopened.
+    // Close and reopen to restart the camera.
+    setError("Close the camera and open it again to retake.");
   };
 
   const usePhoto = async () => {
-    const response = await fetch(preview);
-    const blob = await response.blob();
+    if (!preview || saving) return;
 
-    const file = new File(
-      [blob],
-      `purchase-bill-${Date.now()}.jpg`,
-      { type: "image/jpeg" }
-    );
+    try {
+      setSaving(true);
 
-    onCapture(file);
+      const response = await fetch(preview);
+      const blob = await response.blob();
+
+      const file = new File(
+        [blob],
+        `purchase-bill-${Date.now()}.jpg`,
+        { type: "image/jpeg" }
+      );
+
+      onCapture(file);
+    } catch (err) {
+      setError("Unable to use this photo. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div className="camera-backdrop">
       <div className="camera-modal">
+
         <div className="camera-heading">
           <h2>Capture Purchase Bill</h2>
-          <button onClick={onClose}><X /></button>
+          <button onClick={onClose}>
+            <X />
+          </button>
         </div>
 
         {error ? (
           <p className="camera-error">{error}</p>
         ) : preview ? (
-          <img src={preview} alt="Captured bill" className="camera-preview" />
+          <img
+            src={preview}
+            alt="Captured purchase bill"
+            className="camera-preview"
+          />
         ) : (
           <video
             ref={videoRef}
@@ -96,23 +148,28 @@ function CameraCapture({ onCapture, onClose }) {
         )}
 
         <div className="camera-actions">
+
           {!preview && !error && (
             <button onClick={capturePhoto}>
-              <Camera size={18} /> Capture Photo
+              <Camera size={18} />
+              Capture Photo
             </button>
           )}
 
           {preview && (
             <>
-              <button onClick={() => setPreview("")}>
-                <RotateCcw size={18} /> Retake
+              <button onClick={retakePhoto}>
+                <RotateCcw size={18} />
+                Retake
               </button>
 
-              <button onClick={usePhoto}>
-                <CheckCircle size={18} /> Use This Photo
+              <button onClick={usePhoto} disabled={saving}>
+                <CheckCircle size={18} />
+                {saving ? "Processing..." : "Use This Photo"}
               </button>
             </>
           )}
+
         </div>
       </div>
     </div>
