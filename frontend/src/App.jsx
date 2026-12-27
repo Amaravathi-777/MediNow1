@@ -557,7 +557,7 @@ const [form, setForm] = useState({
                 <span className="eyebrow">WELCOME TO MEDINOW</span>
                 <h2>Your health shopping starts here.</h2>
                 <p>
-                  Sign in as a customer or pharmacy, or access the administrator portal.
+                  Sign in as a customer or pharmacy.
                 </p>
               </div>
 
@@ -598,7 +598,7 @@ const [form, setForm] = useState({
             </p>
 
             <div className="role-tabs">
-              {["customer", "pharmacy", "admin"].map(r => (
+              {["customer", "pharmacy"].map(r => (
                 <button
                   key={r}
                   className={role === r ? "selected" : ""}
@@ -704,21 +704,15 @@ const [form, setForm] = useState({
               </button>
             </form>
 
-            {role !== "admin" ? (
-              <p className="auth-switch">
-                {authMode === "login" ? "New to MediNow?" : "Already registered?"}
-                <button onClick={() => {
-                  setAuthMode(authMode === "login" ? "register" : "login");
-                  setError("");
-                }}>
-                  {authMode === "login" ? "Create account" : "Sign in"}
-                </button>
-              </p>
-            ) : (
-              <p className="auth-switch">
-                Admin access uses credentials configured by the project administrator.
-              </p>
-            )}
+            <p className="auth-switch">
+              {authMode === "login" ? "New to MediNow?" : "Already registered?"}
+              <button onClick={() => {
+                setAuthMode(authMode === "login" ? "register" : "login");
+                setError("");
+              }}>
+                {authMode === "login" ? "Create account" : "Sign in"}
+              </button>
+            </p>
           </section>
         </div>
       )}

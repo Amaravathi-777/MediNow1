@@ -377,7 +377,8 @@ app.post("/api/auth/register/pharmacy", authLimiter, async (req, res) => {
   }
 });
 
-// Login: customer, pharmacy or fixed Admin
+
+// Login: customer, pharmacy or Admin through Pharmacy sign-in
 app.post("/api/auth/login", authLimiter, async (req, res) => {
   try {
     const { email, password, role } = req.body;
@@ -390,19 +391,18 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Fixed Admin account from backend environment
+    if (!["customer", "pharmacy"].includes(role)) {
+      return res.status(400).json({
+        message: "Invalid account type."
+      });
+    }
+
+    // Admin login is available through the Pharmacy tab.
     if (
-      role === "admin" &&
-      normalizedEmail === process.env.ADMIN_EMAIL.toLowerCase()
+      role === "pharmacy" &&
+      normalizedEmail === process.env.ADMIN_EMAIL.trim().toLowerCase()
     ) {
-      const adminHash = await bcrypt.hash(
-        process.env.ADMIN_PASSWORD,
-        12
-      );
-
-      const valid = await bcrypt.compare(password, adminHash);
-
-      if (!valid) {
+      if (password !== process.env.ADMIN_PASSWORD) {
         return res.status(401).json({
           message: "Invalid login credentials."
         });
@@ -415,6 +415,7 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
       );
 
       return res.json({
+        success: true,
         message: "Admin login successful.",
         token,
         user: {
@@ -425,18 +426,16 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
       });
     }
 
-    if (!["customer", "pharmacy"].includes(role)) {
-      return res.status(400).json({
-        message: "Invalid account type."
-      });
-    }
-
+    // Normal customer and pharmacy login.
     const account = await Account.findOne({
       email: normalizedEmail,
       role
     });
 
-    if (!account || !(await bcrypt.compare(password, account.password))) {
+    if (
+      !account ||
+      !(await bcrypt.compare(password, account.password))
+    ) {
       return res.status(401).json({
         message: "Invalid login credentials."
       });
@@ -452,7 +451,8 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
+      success: true,
       message: "Login successful.",
       token: createToken(account),
       user: {
@@ -463,10 +463,16 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
         pharmacy: account.pharmacy
       }
     });
+
   } catch (error) {
-    res.status(500).json({ message: "Login failed." });
+    console.error("Login error:", error);
+
+    return res.status(500).json({
+      message: "Login failed."
+    });
   }
 });
+
 
 // Current logged-in user
 app.get("/api/auth/me", authenticate, (req, res) => {
