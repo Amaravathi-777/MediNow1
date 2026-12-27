@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import "./PurchaseBills.css";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const initialBills = [];
 
@@ -43,7 +44,7 @@ function PurchaseBills({ products, setProducts }) {
   useEffect(() => {
     const token = localStorage.getItem("medinow_token");
     if (!token) return;
-    fetch("http://localhost:5000/api/pharmacy/purchases", {
+    fetch("${API}/api/pharmacy/purchases", {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(async response => {
@@ -297,7 +298,7 @@ const processBill = async () => {
     setSavingPurchase(true);
     setMessage("");
     try {
-      const response = await fetch("http://localhost:5000/api/pharmacy/purchases", {
+      const response = await fetch("${API}/api/pharmacy/purchases", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({

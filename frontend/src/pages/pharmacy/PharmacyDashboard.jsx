@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 
 import "./PharmacyDashboard.css";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function PharmacyDashboard({ user, token, onLogout }) {
   const [activePage, setActivePage] = useState("Dashboard");
@@ -115,7 +116,7 @@ useEffect(() => {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/pharmacy/settings",
+        "${API}/api/pharmacy/settings",
         {
           method: "GET",
           headers: {
@@ -155,7 +156,7 @@ const handleSaveSettings = async (e) => {
 
   try {
     const response = await fetch(
-      "http://localhost:5000/api/pharmacy/settings",
+      "${API}/api/pharmacy/settings",
       {
         method: "PUT",
         headers: {

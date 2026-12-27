@@ -6,6 +6,7 @@ import {
   ClipboardCheck
 } from "lucide-react";
 import "./Inventory.css";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const categories = [
   "Medicines",
@@ -112,7 +113,7 @@ function Inventory({ products, setProducts }) {
     if (!token) return;
     let active = true;
     setLoadingStock(true);
-    fetch("http://localhost:5000/api/pharmacy/inventory", {
+    fetch("fetch(`${API}/api/pharmacy/inventory`, {", {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(async response => {
