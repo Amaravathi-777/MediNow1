@@ -1,6 +1,6 @@
 import Inventory from "./Inventory";
 import { initialProducts } from "./Inventory";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import POSSales from "./POSSales";
 import OnlineOrders from "./OnlineOrders";
 import PurchaseBills from "./PurchaseBills";
@@ -26,17 +26,169 @@ import {
   IndianRupee,
   Users,
   CalendarDays,
-  MoreVertical,
   ArrowUpRight,
   LogOut
 } from "lucide-react";
 
 import "./PharmacyDashboard.css";
 
-function PharmacyDashboard() {
+function PharmacyDashboard({ user, token, onLogout }) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [products, setProducts] = useState(initialProducts);
+
+  const [pharmacySettings, setPharmacySettings] = useState({
+  pharmacyName: "Demo Medicals",
+  ownerName: "",
+  email: "",
+  phone: "",
+  address: "Chintamani",
+  openingTime: "09:00 AM",
+  city: "",
+state: "",
+pincode: "",
+location: {
+  latitude: null,
+  longitude: null
+},
+  closingTime: "09:00 PM",
+  newOrders: true,
+  lowStock: true,
+  expiryAlerts: true,
+});
+
+const [settingsSaved, setSettingsSaved] = useState(false);
+const [locationLoading, setLocationLoading] = useState(false);
+const [locationError, setLocationError] = useState("");
+
+const getCurrentLocation = () => {
+  if (!navigator.geolocation) {
+    setLocationError("Your browser does not support GPS location.");
+    return;
+  }
+
+  setLocationLoading(true);
+  setLocationError("");
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      setPharmacySettings((previous) => ({
+        ...previous,
+        location: {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        },
+      }));
+
+      setLocationLoading(false);
+    },
+    (error) => {
+      setLocationError(error.message || "Unable to get your location.");
+      setLocationLoading(false);
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 0,
+    }
+  );
+};
+
+useEffect(() => {
+  const loadSettings = async () => {
+    // First, load details from the logged-in pharmacy account
+    setPharmacySettings((previous) => ({
+      ...previous,
+      pharmacyName:
+        user?.pharmacy?.pharmacyName || previous.pharmacyName,
+      ownerName:
+        user?.pharmacy?.ownerName ||
+        user?.name ||
+        previous.ownerName,
+      email: user?.email || previous.email,
+      phone: user?.mobile || previous.phone,
+      address:
+        user?.pharmacy?.address || previous.address,
+    }));
+
+    if (!token) return;
+
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/pharmacy/settings",
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Failed to load pharmacy settings"
+        );
+      }
+
+      // Update the form with saved MongoDB details
+      setPharmacySettings((previous) => ({
+        ...previous,
+        ...data.settings,
+      }));
+
+    } catch (error) {
+      console.error("Pharmacy settings loading error:", error);
+    }
+  };
+
+  loadSettings();
+}, [token, user]);
+
+
+
+
+const handleSaveSettings = async (e) => {
+  e.preventDefault();
+  setSettingsSaved(false);
+
+  try {
+    const response = await fetch(
+      "http://localhost:5000/api/pharmacy/settings",
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          pharmacyName: pharmacySettings.pharmacyName,
+          ownerName: pharmacySettings.ownerName,
+          phone: pharmacySettings.phone,
+          address: pharmacySettings.address,
+          openingTime: pharmacySettings.openingTime,
+          closingTime: pharmacySettings.closingTime,
+          newOrders: pharmacySettings.newOrders,
+          lowStock: pharmacySettings.lowStock,
+          expiryAlerts: pharmacySettings.expiryAlerts,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to save settings.");
+    }
+
+    setSettingsSaved(true);
+    alert("Pharmacy settings saved successfully!");
+  } catch (error) {
+    console.error("Settings save error:", error);
+    alert(error.message || "Unable to save settings.");
+  }
+};
 
   const menuItems = [
     { name: "Dashboard", icon: LayoutDashboard },
@@ -290,9 +442,6 @@ function PharmacyDashboard() {
                         <div className={`stat-icon ${stat.color}`}>
                           <Icon size={22} />
                         </div>
-                        <button className="stat-menu" aria-label="More options">
-                          <MoreVertical size={19} />
-                        </button>
                       </div>
 
                       <p>{stat.title}</p>
@@ -490,6 +639,148 @@ function PharmacyDashboard() {
   />
 ) : activePage === "Reports" ? (
   <Reports />
+) : activePage === "Settings" ? (
+  <section className="settings-page">
+    <div className="page-heading">
+      <div>
+        <h1>Pharmacy Settings</h1>
+        <p>Manage your pharmacy information and preferences.</p>
+      </div>
+    </div>
+
+    <form
+  className="settings-form"
+  onSubmit={handleSaveSettings}
+>
+      <div className="panel">
+        <h3>Pharmacy Profile</h3>
+
+        <label>Pharmacy Name</label>
+        <input
+          value={pharmacySettings.pharmacyName}
+          onChange={(e) => {
+            setPharmacySettings({
+              ...pharmacySettings,
+              pharmacyName: e.target.value,
+            });
+            setSettingsSaved(false);
+          }}
+        />
+
+        <label>Owner Name</label>
+        <input
+          value={pharmacySettings.ownerName}
+          onChange={(e) => {
+            setPharmacySettings({
+              ...pharmacySettings,
+              ownerName: e.target.value,
+            });
+            setSettingsSaved(false);
+          }}
+        />
+
+        <label>Email</label>
+        <input
+          type="email"
+          value={pharmacySettings.email}
+          onChange={(e) => {
+            setPharmacySettings({
+              ...pharmacySettings,
+              email: e.target.value,
+            });
+            setSettingsSaved(false);
+          }}
+        />
+
+        <label>Phone Number</label>
+        <input
+          value={pharmacySettings.phone}
+          onChange={(e) => {
+            setPharmacySettings({
+              ...pharmacySettings,
+              phone: e.target.value,
+            });
+            setSettingsSaved(false);
+          }}
+        />
+
+        <label>Address</label>
+        <textarea
+          value={pharmacySettings.address}
+          onChange={(e) => {
+            setPharmacySettings({
+              ...pharmacySettings,
+              address: e.target.value,
+            });
+            setSettingsSaved(false);
+          }}
+        />
+      </div>
+
+      <div className="panel">
+        <h3>Business Hours</h3>
+
+        <input
+  type="text"
+  placeholder="09:00 AM"
+  value={pharmacySettings.openingTime}
+  onChange={e =>
+    setPharmacySettings(prev => ({
+      ...prev,
+      openingTime: e.target.value
+    }))
+  }
+/>
+
+       <input
+  type="text"
+  placeholder="09:00 PM"
+  value={pharmacySettings.closingTime}
+  onChange={e =>
+    setPharmacySettings(prev => ({
+      ...prev,
+      closingTime: e.target.value
+    }))
+  }
+/>
+      </div>
+
+      <div className="panel">
+        <h3>Notifications</h3>
+
+        {[
+          ["newOrders", "New order notifications"],
+          ["lowStock", "Low stock alerts"],
+          ["expiryAlerts", "Medicine expiry alerts"],
+        ].map(([key, label]) => (
+          <label className="settings-toggle" key={key}>
+            <span>{label}</span>
+            <input
+              type="checkbox"
+              checked={pharmacySettings[key]}
+              onChange={(e) => {
+                setPharmacySettings({
+                  ...pharmacySettings,
+                  [key]: e.target.checked,
+                });
+                setSettingsSaved(false);
+              }}
+            />
+          </label>
+        ))}
+      </div>
+
+      <button type="submit" className="settings-save">
+        Save Settings
+      </button>
+
+      {settingsSaved && (
+        <p className="settings-success">
+          Settings saved for this session!
+        </p>
+      )}
+    </form>
+  </section>
 ) : (
   <section className="module-placeholder">
     <div className="placeholder-icon">

@@ -622,3 +622,94 @@ td {
     flex-wrap: wrap;
   }
 }
+
+/* ==============================
+   PHARMACY SETTINGS PAGE
+============================== */
+
+.settings-page {
+  max-width: 1000px;
+  margin: auto;
+}
+
+.settings-form {
+  display: grid;
+  gap: 20px;
+}
+
+.settings-form .panel h3 {
+  color: #183f35;
+  font-size: 17px;
+  margin: 0 0 20px;
+}
+
+.settings-form > .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-form label {
+  color: #496258;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-form input:not([type="checkbox"]),
+.settings-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #dce8e1;
+  border-radius: 8px;
+  background: #fbfdfb;
+  color: #243b35;
+  outline: none;
+  font: inherit;
+  margin-bottom: 10px;
+}
+
+.settings-form input:focus,
+.settings-form textarea:focus {
+  border-color: #07866b;
+}
+
+.settings-form textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+.settings-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 0;
+  border-bottom: 1px solid #edf1ee;
+}
+
+.settings-toggle input {
+  accent-color: #07866b;
+  width: 18px;
+  height: 18px;
+}
+
+.settings-save {
+  background: #07866b;
+  color: white;
+  border: none;
+  padding: 14px 25px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: bold;
+  justify-self: start;
+}
+
+.settings-save:hover {
+  background: #056b55;
+}
+
+.settings-success {
+  color: #07866b;
+  font-weight: bold;
+  font-size: 13px;
+}
